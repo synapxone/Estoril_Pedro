@@ -1,0 +1,95 @@
+@import "tailwindcss";
+
+:root {
+  --background: #ffffff;
+  --foreground: #1a1a1a;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+
+  /* Estoril Models brand palette */
+  --color-brand-50:  #fdf2f7;
+  --color-brand-100: #f6d8e8;
+  --color-brand-200: #e9b2ce;
+  --color-brand-300: #d47daf;
+  --color-brand-400: #b84e8e;
+  --color-brand-500: #93296a;
+  --color-brand-600: #6b1e45;
+  --color-brand-700: #551838;
+  --color-brand-800: #3f112a;
+  --color-brand-900: #2a0b1c;
+
+  /* shadcn/ui colors (used by landing page components) */
+  --color-primary: hsl(325, 63%, 32%);
+  --color-primary-foreground: hsl(0, 0%, 100%);
+  --color-secondary: hsl(38, 60%, 45%);
+  --color-secondary-foreground: hsl(0, 0%, 100%);
+  --color-muted: hsl(210, 40%, 96.1%);
+  --color-muted-foreground: hsl(215.4, 16.3%, 46.9%);
+  --color-accent: hsl(38, 60%, 45%);
+  --color-accent-foreground: hsl(0, 0%, 100%);
+  --color-destructive: hsl(0, 84.2%, 60.2%);
+  --color-destructive-foreground: hsl(210, 40%, 98%);
+  --color-border: hsl(214.3, 31.8%, 91.4%);
+  --color-input: hsl(214.3, 31.8%, 91.4%);
+  --color-ring: hsl(325, 63%, 32%);
+  --color-card: hsl(0, 0%, 100%);
+  --color-card-foreground: hsl(222.2, 84%, 4.9%);
+  --color-popover: hsl(0, 0%, 100%);
+  --color-popover-foreground: hsl(222.2, 84%, 4.9%);
+}
+
+/*
+ * No dark-mode override.
+ * This app uses light backgrounds exclusively.
+ *
+ * All base styles live inside @layer base so that Tailwind utility classes
+ * (e.g. text-white on bg-brand-600 navbars/buttons) always win in the cascade.
+ */
+
+@layer base {
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: Arial, Helvetica, sans-serif;
+  }
+
+  /* Headings inherit dark color from body; Tailwind text-* overrides when needed */
+  h1, h2, h3, h4, h5, h6 {
+    color: #1a1a1a;
+  }
+
+  /* Labels */
+  label {
+    color: #2d2d2d;
+  }
+
+  /* Form inputs: dark text, readable placeholder */
+  input, textarea, select, option {
+    color: #1a1a1a;
+  }
+
+  ::placeholder {
+    color: #6b7280;
+    opacity: 1;
+  }
+
+  /* Table cells & links inherit from parent */
+  td, th, a {
+    color: inherit;
+  }
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(40px); }
+  to   { opacity: 1; transform: translateY(0);    }
+}
+
+@keyframes bounce {
+  0%, 100% { transform: translateX(-50%) translateY(0);   }
+  50%       { transform: translateX(-50%) translateY(8px); }
+}

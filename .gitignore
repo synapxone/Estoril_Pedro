@@ -1,0 +1,38 @@
+# Python / Django
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+.env
+db.sqlite3
+media/
+logs/
+*.log
+
+# Node / Next.js
+frontend/node_modules/
+frontend/.next/
+frontend/.env*
+frontend/out/
+
+# Data files
+ficheiros/
+staticfiles/
+imagens/
+import_data.py
+
+# Credentials
+credentials/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+.vercel
