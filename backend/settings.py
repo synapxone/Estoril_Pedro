@@ -18,7 +18,7 @@ import dj_database_url
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-load_dotenv(BASE_DIR / '.env', override=False)
+load_dotenv(BASE_DIR / '.env', override=True)
 
 
 # Quick-start development settings - unsuitable for production
@@ -268,6 +268,7 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 # Synapx Webhook
 SYNAPX_WEBHOOK_URL = os.environ.get('SYNAPX_WEBHOOK_URL', '')
+SUPABASE_PROJECT_ID = os.environ.get('SUPABASE_PROJECT_ID', '')
 
 # Meta WhatsApp Cloud API
 WHATSAPP_API_TOKEN = os.environ.get('WHATSAPP_API_TOKEN', '')

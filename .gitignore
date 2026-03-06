@@ -12,6 +12,9 @@ db.sqlite3
 media/
 logs/
 *.log
+backups/
+scripts/
+fix_user.py
 
 # Node / Next.js
 frontend/node_modules/

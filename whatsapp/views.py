@@ -101,8 +101,8 @@ def _get_valores_agenciado(agenciado, proposta, dia_filmagem):
     }
 
 
-def _dispatch_webhook(tenant, proposta, dia_filmagem, agenciados_enviados):
-    """Send webhook notification in background thread."""
+def _dispatch_webhook(tenant, proposta, dia_filmagem, agenciados_enviados, template_nome='', tipo='Api oficial', mensagens_por_agenciado=None):
+    """Send webhook notification in background thread (enriched payload)."""
     try:
         config = WebhookConfig.objects.get(tenant=tenant, ativo=True)
     except WebhookConfig.DoesNotExist:
@@ -111,22 +111,62 @@ def _dispatch_webhook(tenant, proposta, dia_filmagem, agenciados_enviados):
     if not config.url:
         return
 
+    data_str = ''
+    semana = ''
+    retorno_str = ''
+    if dia_filmagem.data_filmagem:
+        data_str = dia_filmagem.data_filmagem.strftime('%d/%m/%Y')
+        semana = DIAS_SEMANA.get(dia_filmagem.data_filmagem.weekday(), '')
+    if dia_filmagem.data_retorno:
+        retorno_str = dia_filmagem.data_retorno.strftime('%d/%m/%Y')
+
     talents_data = []
     for ag in agenciados_enviados:
         ad = AgenciadoDia.objects.filter(dia_filmagem=dia_filmagem, user_info=ag).first()
+        cachet_val = float(ad.cachet_agenciado or 0) if ad else float(dia_filmagem.cachet_agenciado or 0)
+        cachet_fmt = f"{cachet_val:.2f} €"
+        nome = ag.nome_artistico or ag.nome_completo or ''
+        phone = ag.telemovel or ''
+        whatsapp_num = ag.whatsapp or ag.telemovel or ''
+        msg_text = (mensagens_por_agenciado or {}).get(ag.id, '')
+
         talents_data.append({
-            'talent_id': ag.id,
-            'name': ag.nome_artistico or ag.nome_completo or '',
-            'variable': ad.get_estado_display() if ad and hasattr(ad, 'get_estado_display') else '',
-            'cachet': str(ad.cachet_agenciado or '') if ad else '',
+            'talent_id': str(ag.id),
+            'name': nome,
+            'phone': phone,
+            'whatsapp': whatsapp_num,
+            'variable': [],
+            'cachet': cachet_val,
+            'message': msg_text,
+            'template_variables': {
+                'nome': nome,
+                'projeto': proposta.nome or '',
+                'cachet': cachet_fmt,
+                'variavel': '',
+                'trabalhos': cachet_fmt,
+                'data': data_str,
+                'semana': semana,
+                'data_retorno': retorno_str,
+            },
+            'template_variables_array': [
+                nome,
+                proposta.nome or '',
+                data_str,
+                semana,
+                cachet_fmt,
+                retorno_str,
+            ],
         })
 
     payload = {
-        'proposal_id': proposta.id,
+        'proposal_id': str(proposta.id),
         'proposal_name': proposta.nome or '',
-        'proposal_type': proposta.estado or '',
+        'proposal_type': getattr(proposta, 'tipo_proposta', 'figuracao'),
         'production_company': proposta.produtora or '',
+        'tipo': tipo,
+        'projeto_id': SUPABASE_PROJECT_ID,
         'info': proposta.descricao or '',
+        'meta_template_name': template_nome,
         'talents': talents_data,
     }
 
@@ -143,6 +183,7 @@ def _dispatch_webhook(tenant, proposta, dia_filmagem, agenciados_enviados):
 # ─── Synapx Webhook ──────────────────────────────────────────────────────────
 
 SYNAPX_WEBHOOK_URL = django_settings.SYNAPX_WEBHOOK_URL
+SUPABASE_PROJECT_ID = getattr(django_settings, 'SUPABASE_PROJECT_ID', '')
 
 DIAS_SEMANA = {0: 'segunda', 1: 'terça', 2: 'quarta', 3: 'quinta', 4: 'sexta', 5: 'sábado', 6: 'domingo'}
 
@@ -153,7 +194,9 @@ def _dispatch_webhook_synapx(proposta, dia, template_nome, mensagem_texto, agenc
     talents = []
     for ag in agenciados_userinfo:
         semana = DIAS_SEMANA.get(dia.data_filmagem.weekday(), '') if dia.data_filmagem else ''
-        cachet = float(dia.cachet_agenciado or 0)
+        # Use per-talent cachet from AgenciadoDia, fallback to day-level cachet
+        ad = AgenciadoDia.objects.filter(dia_filmagem=dia, user_info=ag).first()
+        cachet = float(ad.cachet_agenciado or 0) if ad and ad.cachet_agenciado else float(dia.cachet_agenciado or 0)
         cachet_fmt = f"{cachet:.2f} €"
         data_str = dia.data_filmagem.strftime("%d/%m/%Y") if dia.data_filmagem else ""
         retorno_str = dia.data_retorno.strftime("%d/%m/%Y") if dia.data_retorno else ""
@@ -196,6 +239,8 @@ def _dispatch_webhook_synapx(proposta, dia, template_nome, mensagem_texto, agenc
         "proposal_name": proposta.nome or "",
         "proposal_type": getattr(proposta, 'tipo_proposta', 'figuracao'),
         "production_company": proposta.produtora or "",
+        "tipo": "Api oficial",
+        "projeto_id": SUPABASE_PROJECT_ID,
         "data_filmagem": data_str,
         "dia_semana": dia_semana,
         "data_retorno": retorno_str,
@@ -535,7 +580,7 @@ def enviar_dia(request):
                 # Never overwrite a real response (disponivel/indisponivel/disponivel_parcial)
                 
             # Disparar também o webhook interno cadastrado no painel do administrador
-            _dispatch_webhook(tenant, proposta, dia, com_numero)
+            _dispatch_webhook(tenant, proposta, dia, com_numero, template_nome=template_nome)
 
         return Response({
             'enviados': len(com_numero),
@@ -642,9 +687,13 @@ def enviar_dia(request):
                     'erro': 'Falha no envio da mensagem.',
                 })
 
-        # Dispatch webhook in background
+        # Dispatch webhook in background (Modo Livre = tipo qr_Code with message text)
         if agenciados_enviados:
-            _dispatch_webhook(tenant, proposta, dia, agenciados_enviados)
+            # Build per-talent resolved messages
+            msgs_map = {}
+            for ag in agenciados_enviados:
+                msgs_map[ag.id] = _resolver_variaveis(texto_mensagem, ag, proposta, dia, variaveis_manuais)
+            _dispatch_webhook(tenant, proposta, dia, agenciados_enviados, tipo='qr_Code', mensagens_por_agenciado=msgs_map)
 
         return Response({
             'enviados': enviados,

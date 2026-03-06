@@ -340,7 +340,7 @@ export default function WhatsAppModal({
   const handleDataRetornoChange = (val: string) => {
     setDataRetorno(val);
     if (val) {
-      diasFilmagemAPI.update(diaFilmagemId, { data_retorno: val }).catch(() => {});
+      diasFilmagemAPI.update(diaFilmagemId, { data_retorno: val }).catch(() => { });
     }
   };
 
@@ -349,8 +349,9 @@ export default function WhatsAppModal({
     console.log('[WhatsApp] handleEnviar called, modoEnvio:', modoEnvio, 'template:', selectedTemplate, 'grupo:', grupoDestinatarios);
     setStep('sending');
 
-    if (modoEnvio === 'synapx') {
-      setSendingProgress(`A enviar para ${synapxComNumeroCount} agenciados via Synapx...`);
+    if (modoEnvio === 'synapx' || modoEnvio === 'api') {
+      const modeLabel = modoEnvio === 'synapx' ? 'Synapx' : 'WhatsApp API';
+      setSendingProgress(`A enviar para ${synapxComNumeroCount} agenciados via ${modeLabel}...`);
       try {
         const payload = {
           proposta_id: propostaId,
@@ -360,9 +361,9 @@ export default function WhatsAppModal({
           data_retorno: dataRetorno || undefined,
           grupo_destinatarios: grupoDestinatarios,
         };
-        console.log('[WhatsApp] Synapx payload:', payload);
+        console.log(`[WhatsApp] ${modeLabel} payload:`, payload);
         const data = await whatsappAPI.enviarDia(payload);
-        console.log('[WhatsApp] Synapx response:', data);
+        console.log(`[WhatsApp] ${modeLabel} response:`, data);
         setResultado(data);
         setStep('result');
         loadMensagens();
@@ -436,7 +437,7 @@ export default function WhatsAppModal({
   // Can send?
   const canSendSynapx = selectedTemplate && synapxComNumeroCount > 0;
   const canSendLivre = synapxComNumeroCount > 0 && textoMensagem.trim();
-  const canSendApi = comNumero.length > 0 && textoMensagem.trim();
+  const canSendApi = selectedTemplate && synapxComNumeroCount > 0;
 
   if (!isOpen) return null;
 
@@ -468,25 +469,22 @@ export default function WhatsAppModal({
         <div className="flex border-b border-gray-200 px-6 shrink-0">
           <button
             onClick={() => setModoEnvio('synapx')}
-            className={`px-4 py-2.5 text-sm font-medium border-b-2 transition ${
-              modoEnvio === 'synapx' ? 'border-green-600 text-green-700' : 'border-transparent text-gray-500 hover:text-gray-700'
-            }`}
+            className={`px-4 py-2.5 text-sm font-medium border-b-2 transition ${modoEnvio === 'synapx' ? 'border-green-600 text-green-700' : 'border-transparent text-gray-500 hover:text-gray-700'
+              }`}
           >
             Synapx (API Oficial)
           </button>
           <button
             onClick={() => setModoEnvio('livre')}
-            className={`px-4 py-2.5 text-sm font-medium border-b-2 transition ${
-              modoEnvio === 'livre' ? 'border-green-600 text-green-700' : 'border-transparent text-gray-500 hover:text-gray-700'
-            }`}
+            className={`px-4 py-2.5 text-sm font-medium border-b-2 transition ${modoEnvio === 'livre' ? 'border-green-600 text-green-700' : 'border-transparent text-gray-500 hover:text-gray-700'
+              }`}
           >
             Modo Livre
           </button>
           <button
             onClick={() => setModoEnvio('api')}
-            className={`px-4 py-2.5 text-sm font-medium border-b-2 transition ${
-              modoEnvio === 'api' ? 'border-green-600 text-green-700' : 'border-transparent text-gray-500 hover:text-gray-700'
-            }`}
+            className={`px-4 py-2.5 text-sm font-medium border-b-2 transition ${modoEnvio === 'api' ? 'border-green-600 text-green-700' : 'border-transparent text-gray-500 hover:text-gray-700'
+              }`}
           >
             WhatsApp API
           </button>
@@ -813,144 +811,177 @@ export default function WhatsAppModal({
           {/* ── Step: Form (WhatsApp API) ──────────────────────────────── */}
           {step === 'form' && modoEnvio === 'api' && (
             <div className="flex flex-col lg:flex-row min-h-0">
-              {/* Column 1: Variables */}
-              <div className="w-full lg:w-56 shrink-0 border-b lg:border-b-0 lg:border-r border-gray-200 p-4 overflow-y-auto">
-                <h3 className="text-xs font-semibold text-gray-500 uppercase mb-2">Variaveis</h3>
-                <input
-                  type="text"
-                  value={variaveisSearch}
-                  onChange={e => setVariaveisSearch(e.target.value)}
-                  placeholder="Pesquisar..."
-                  className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs mb-2 focus:ring-1 focus:ring-green-500 focus:border-green-500"
-                />
-                <div className="space-y-1.5">
-                  {filteredVars.map(v => (
-                    <div
-                      key={v.key}
-                      className="px-2 py-1.5 rounded-lg border border-gray-100 text-xs opacity-50 cursor-default"
-                    >
-                      <div className="font-mono text-green-700">{`{{${v.key}}}`}</div>
-                      <div className="text-gray-500">{v.label}</div>
-                      {v.exemplo && <div className="text-gray-400 truncate">Ex: {v.exemplo}</div>}
-                    </div>
-                  ))}
-                </div>
-                <p className="text-[10px] text-gray-400 mt-3">
-                  Variaveis inseridas automaticamente pelo modelo.
-                </p>
-              </div>
-
-              {/* Column 2: Message editor */}
-              <div className="flex-1 p-4 space-y-4 overflow-y-auto">
-                {/* Modelo selector */}
+              {/* Left: Config */}
+              <div className="flex-1 p-5 space-y-4 overflow-y-auto">
+                {/* Template selector */}
                 <div>
-                  <h3 className="text-xs font-semibold text-gray-500 uppercase mb-2">
-                    Modelo de Mensagem (Apenas Oficiais)
-                  </h3>
+                  <label className="block text-xs font-semibold text-gray-500 uppercase mb-1.5">
+                    Template Meta WhatsApp *
+                  </label>
                   <select
-                    value={selectedModeloId}
-                    onChange={e => handleModeloSelect(e.target.value ? Number(e.target.value) : '')}
+                    value={selectedTemplate}
+                    onChange={e => setSelectedTemplate(e.target.value)}
                     className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500"
                   >
-                    <option value="">-- Selecione um modelo --</option>
-                    {filteredModelos.map(m => (
-                      <option key={m.id} value={m.id}>{m.nome}</option>
+                    <option value="">-- Selecione um template --</option>
+                    {templates.map(t => (
+                      <option key={t.id} value={t.nome}>{t.nome}</option>
                     ))}
                   </select>
+                  {templates.length === 0 && (
+                    <p className="text-xs text-orange-500 mt-1">
+                      Nenhum template ativo. Crie templates em Definicoes &gt; Templates.
+                    </p>
+                  )}
                 </div>
 
-                {/* Textarea */}
-                <div>
-                  <h3 className="text-xs font-semibold text-gray-500 uppercase mb-2">Texto da Mensagem</h3>
-                  <textarea
-                    ref={textareaRef}
-                    value={textoMensagem}
-                    onChange={e => handleTextoChange(e.target.value)}
-                    readOnly
-                    rows={6}
-                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm resize-y focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-gray-50 cursor-default"
-                    placeholder="Selecione um modelo acima"
-                  />
-                </div>
-
-                {/* Manual variables */}
-                {manualVarKeys.length > 0 && (
+                {/* Pre-filled variable fields (read-only) */}
+                {selectedTemplate && (
                   <div>
-                    <h3 className="text-xs font-semibold text-gray-500 uppercase mb-2">
-                      Variaveis a preencher para este disparo:
-                    </h3>
+                    <label className="block text-xs font-semibold text-gray-500 uppercase mb-2">
+                      Variáveis do Template (pré-preenchidas)
+                    </label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {manualVarKeys.map(key => (
-                        <div key={key}>
-                          <label className="block text-xs text-gray-500 mb-1">{`{{${key}}}`}</label>
-                          <input
-                            type="text"
-                            value={variaveisManuais[key]}
-                            onChange={e => setVariaveisManuais(prev => ({ ...prev, [key]: e.target.value }))}
-                            className="w-full border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500"
-                          />
+                      {[
+                        { key: 'nome', label: 'Nome', value: '(por agenciado)' },
+                        { key: 'projeto', label: 'Projeto', value: propostaNome },
+                        { key: 'cachet', label: 'Cachet', value: cachetAgenciado ? `${cachetAgenciado} €` : '(por agenciado)' },
+                        { key: 'data', label: 'Data Filmagem', value: dataFilmagem ? new Date(dataFilmagem + 'T00:00:00').toLocaleDateString('pt-PT') : '—' },
+                        { key: 'semana', label: 'Dia da Semana', value: dataFilmagem ? new Date(dataFilmagem + 'T00:00:00').toLocaleDateString('pt-PT', { weekday: 'long' }) : '—' },
+                        { key: 'data_retorno', label: 'Data Retorno', value: dataRetorno ? new Date(dataRetorno + 'T00:00:00').toLocaleDateString('pt-PT') : '—' },
+                      ].map(v => (
+                        <div key={v.key} className="bg-gray-50 rounded-lg px-3 py-2">
+                          <div className="text-[10px] font-semibold text-gray-400 uppercase">{v.label}</div>
+                          <div className="text-sm text-gray-700 font-mono">{v.value}</div>
                         </div>
                       ))}
                     </div>
                   </div>
                 )}
 
-                {/* Destinatarios */}
+                {/* Data retorno */}
+                <div>
+                  <label className="block text-xs font-semibold text-gray-500 uppercase mb-1.5">
+                    Data Limite de Retorno
+                  </label>
+                  <input
+                    type="date"
+                    value={dataRetorno}
+                    onChange={e => handleDataRetornoChange(e.target.value)}
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500"
+                  />
+                </div>
+
+                {/* Destinatarios selector */}
                 <div>
                   <h3 className="text-xs font-semibold text-gray-500 uppercase mb-2">Destinatarios</h3>
                   <div className="flex gap-4">
                     <label className="flex items-center gap-2 cursor-pointer">
                       <input
                         type="radio"
-                        name="grupo"
+                        name="api_grupo"
                         checked={grupoDestinatarios === 'pre_selecao'}
                         onChange={() => setGrupoDestinatarios('pre_selecao')}
                         className="text-green-600 focus:ring-green-500"
                       />
-                      <span className="text-sm text-gray-700">Pre-Selecao ({emailsPreArr.length})</span>
+                      <span className="text-sm text-gray-700">Pre-Selecao ({preSelecaoFKAgenciados.length || emailsPreArr.length})</span>
                     </label>
                     <label className="flex items-center gap-2 cursor-pointer">
                       <input
                         type="radio"
-                        name="grupo"
+                        name="api_grupo"
                         checked={grupoDestinatarios === 'escolhidos'}
                         onChange={() => setGrupoDestinatarios('escolhidos')}
                         className="text-green-600 focus:ring-green-500"
                       />
-                      <span className="text-sm text-gray-700">Escolhidos pelo Cliente ({emailsEscArr.length})</span>
+                      <span className="text-sm text-gray-700">Escolhidos ({escolhidosFKAgenciados.length || emailsEscArr.length})</span>
                     </label>
                   </div>
                 </div>
               </div>
 
-              {/* Column 3: Preview */}
-              <div className="w-full lg:w-72 shrink-0 border-t lg:border-t-0 lg:border-l border-gray-200 p-4 overflow-y-auto">
-                <h3 className="text-xs font-semibold text-gray-500 uppercase mb-1">
-                  Preview (Talento de Exemplo)
+              {/* Right: Recipients table */}
+              <div className="w-full lg:w-96 shrink-0 border-t lg:border-t-0 lg:border-l border-gray-200 p-5 overflow-y-auto">
+                <h3 className="text-xs font-semibold text-gray-500 uppercase mb-3">
+                  Destinatarios ({grupoDestinatarios === 'escolhidos' ? 'Escolhidos' : 'Pre-Selecao'})
                 </h3>
-                <p className="text-xs text-gray-400 mb-3">{exampleTalentName}</p>
 
-                <div className="bg-gray-50 rounded-lg p-3 min-h-[120px]">
-                  <h4 className="text-[10px] font-semibold text-gray-400 uppercase mb-2">Visualizacao Final</h4>
-                  <p className="text-sm text-gray-700 whitespace-pre-wrap break-words">
-                    {getPreviewText() || <span className="text-gray-300 italic">Escreva uma mensagem para ver o preview...</span>}
+                {loadingAgenciados ? (
+                  <p className="text-sm text-gray-400 text-center py-6">A carregar agenciados...</p>
+                ) : synapxTotalCount === 0 ? (
+                  <p className="text-sm text-gray-400 text-center py-6">
+                    Nenhum agenciado {grupoDestinatarios === 'escolhidos' ? 'escolhido' : 'em pre-selecao'} neste dia.
                   </p>
-                </div>
+                ) : (
+                  <>
+                    <div className="bg-green-50 rounded-lg px-3 py-2 mb-3 text-sm text-green-800">
+                      Vai enviar para <span className="font-bold">{synapxComNumeroCount}</span> de {synapxTotalCount} agenciados
+                    </div>
 
-                {/* Recipients summary */}
-                <div className="mt-4 bg-gray-50 rounded-lg p-3 space-y-1">
-                  <p className="text-xs text-gray-600">
-                    <span className="font-semibold">{comNumero.length}</span> destinatario{comNumero.length !== 1 ? 's' : ''} com numero
-                  </p>
-                  {semNumero.length > 0 && (
-                    <p className="text-xs text-orange-600">
-                      {semNumero.length} sem numero (ignorado{semNumero.length !== 1 ? 's' : ''})
-                    </p>
-                  )}
-                  {loadingAgenciados && (
-                    <p className="text-xs text-gray-400">A carregar...</p>
-                  )}
-                </div>
+                    {synapxSemNumeroCount > 0 && (
+                      <div className="bg-orange-50 rounded-lg px-3 py-2 mb-3 text-sm text-orange-700">
+                        {synapxSemNumeroCount} agenciado{synapxSemNumeroCount !== 1 ? 's' : ''} sem numero de telefone
+                      </div>
+                    )}
+
+                    <div className="border border-gray-200 rounded-lg overflow-hidden">
+                      <table className="w-full text-sm">
+                        <thead>
+                          <tr className="bg-gray-50 text-left text-xs text-gray-500">
+                            <th className="px-3 py-2 font-medium">Nome</th>
+                            <th className="px-3 py-2 font-medium">Telemovel</th>
+                            <th className="px-3 py-2 font-medium w-16">Estado</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                          {useFKRecords ? (
+                            filteredFKAgenciados.map(ad => {
+                              const tel = ad.user_info_whatsapp || ad.user_info_telemovel;
+                              const hasNumber = tel && tel.trim().length > 0;
+                              return (
+                                <tr key={ad.id} className={hasNumber ? '' : 'bg-orange-50/50'}>
+                                  <td className="px-3 py-2 text-gray-800">
+                                    {ad.user_info_nome || `ID ${ad.user_info}`}
+                                  </td>
+                                  <td className="px-3 py-2 text-gray-600 font-mono text-xs">
+                                    {hasNumber ? tel : <span className="text-orange-500">—</span>}
+                                  </td>
+                                  <td className="px-3 py-2 text-center">
+                                    {hasNumber
+                                      ? <span className="text-green-600" title="Com numero">✅</span>
+                                      : <span className="text-orange-500" title="Sem numero">⚠️</span>
+                                    }
+                                  </td>
+                                </tr>
+                              );
+                            })
+                          ) : (
+                            agenciados.map(ag => {
+                              const tel = ag.whatsapp || ag.telemovel;
+                              const hasNumber = tel && tel.trim().length > 0;
+                              return (
+                                <tr key={ag.id} className={hasNumber ? '' : 'bg-orange-50/50'}>
+                                  <td className="px-3 py-2 text-gray-800">
+                                    {ag.nome_artistico || ag.nome_completo || ag.email}
+                                  </td>
+                                  <td className="px-3 py-2 text-gray-600 font-mono text-xs">
+                                    {hasNumber ? tel : <span className="text-orange-500">—</span>}
+                                  </td>
+                                  <td className="px-3 py-2 text-center">
+                                    {hasNumber
+                                      ? <span className="text-green-600" title="Com numero">✅</span>
+                                      : <span className="text-orange-500" title="Sem numero">⚠️</span>
+                                    }
+                                  </td>
+                                </tr>
+                              );
+                            })
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           )}
@@ -1071,16 +1102,16 @@ export default function WhatsAppModal({
               onClick={handleEnviar}
               disabled={
                 modoEnvio === 'synapx' ? !canSendSynapx
-                : modoEnvio === 'livre' ? !canSendLivre
-                : !canSendApi
+                  : modoEnvio === 'livre' ? !canSendLivre
+                    : !canSendApi
               }
               className="px-6 py-2 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {modoEnvio === 'synapx'
                 ? `Enviar via Synapx (${synapxComNumeroCount})`
-                : modoEnvio === 'livre'
-                  ? `Enviar Mensagem (${synapxComNumeroCount})`
-                  : `Enviar Mensagem (${comNumero.length})`
+                : modoEnvio === 'api'
+                  ? `Enviar via WhatsApp API (${synapxComNumeroCount})`
+                  : `Enviar Mensagem (${synapxComNumeroCount})`
               }
             </button>
           )}
